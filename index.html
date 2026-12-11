@@ -206,7 +206,7 @@ const ROOMS={reserve:"La réserve",surface:"La surface de vente",caisse:"La cais
 /* ================= ÉTAT ================= */
 const KEY='comptoir-partie';
 let S=null,tick=null,decoyN=0;
-const fresh=n=>({n,t0:Date.now(),pen:0,err:0,help:0,room:'reserve',light:0,tags:{},items:[],lets:[],done:{},bonus:0,end:0});
+const fresh=n=>({id:Math.random().toString(36).slice(2,9),n,t0:Date.now(),pen:0,err:0,help:0,room:'reserve',light:0,tags:{},items:[],lets:[],done:{},bonus:0,end:0});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));return s&&typeof s.n==='string'?s:null}catch(e){return null}};
 const el=()=>Math.max(0,Math.round(((S.end||Date.now())-S.t0)/1000)+S.pen);
@@ -214,6 +214,14 @@ const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const has=i=>S.items.some(x=>x[0]===i);
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
 function penal(n){S.pen+=n;S.err++;save();hud()}
+
+/* ================= ENVOI AU FORMULAIRE ================= */
+const FORM='https://docs.google.com/forms/d/e/1FAIpQLScuK3kycfPta9cWUmFsvj4w_dn7lRYPemyOG3zSJJBXlaN_8Q/formResponse';
+const CSV='https://docs.google.com/spreadsheets/d/e/2PACX-1vRjw3XjZ7rYJ5kTlA_UVRLL5DntKXFyths6hr9d3uznp-VjQ5-DytlS814fxbfbU_EkVSe8HtIkJAr0/pub?output=csv';
+const EN={prenom:'entry.825507390',partie:'entry.1795420451',statut:'entry.1298640549',temps:'entry.702486860',aide:'entry.1234741634'};
+function send(statut){try{if(!S.id)S.id=Math.random().toString(36).slice(2,9);const b=new URLSearchParams();
+ b.append(EN.prenom,S.n);b.append(EN.partie,S.id);b.append(EN.statut,statut);b.append(EN.temps,String(el()));b.append(EN.aide,S.help+' aide(s) · '+S.err+' erreur(s)');
+ fetch(FORM,{method:'POST',mode:'no-cors',body:b}).catch(()=>{})}catch(e){}}
 
 /* ================= ROUTAGE ================= */
 function route(){const h=location.hash.slice(1);
@@ -232,7 +240,7 @@ function startScreen(){
  <label for="nm"><b>Ton prénom</b></label><input id="nm" maxlength="30" autocomplete="off">
  <button class="pri" id="go">Entrer dans la réserve</button><div id="nmm" style="color:#ff8a8a;font-weight:700"></div>
  ${old&&!old.end?`<button id="rs">Reprendre la partie de ${esc(old.n)}</button>`:''}`;
- $('#go').onclick=()=>{const n=$('#nm').value.trim();if(!n){$('#nmm').textContent='Écris ton prénom pour commencer.';return}S=fresh(n);save();begin()};
+ $('#go').onclick=()=>{const n=$('#nm').value.trim();if(!n){$('#nmm').textContent='Écris ton prénom pour commencer.';return}S=fresh(n);save();send('En jeu · 0/5 lettres');begin()};
  $('#nm').onkeydown=k=>{if(k.key==='Enter')$('#go').click()};
  if($('#rs'))$('#rs').onclick=()=>{S=old;begin()};}
 function begin(){$('#start').classList.add('hide');$('#play').classList.remove('hide');clearInterval(tick);tick=setInterval(()=>{$('#clk').textContent=fmt(el())},1000);render();
@@ -308,7 +316,7 @@ sv.addEventListener('click',e=>{const g=e.target.closest('.hs');if(g)act(g.datas
 sv.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('.hs');if(g){e.preventDefault();act(g.dataset.h)}}});
 function go(r){S.room=r;save();render();tip.style.opacity=0}
 function give(id,name){if(has(id))return;S.items.push([id,name]);save();render();toast('Objet récupéré : '+name)}
-function letter(L,msg){if(!S.lets.includes(L))S.lets.push(L);save();render();
+function letter(L,msg){if(!S.lets.includes(L)){S.lets.push(L);send('En jeu · '+S.lets.length+'/5 lettres')}save();render();
  note('Lettre trouvée !',`<div style="display:flex;gap:16px;align-items:center"><span class="lt" style="width:64px;height:72px;font-size:40px">${L}</span><p>${msg||'Garde-la précieusement : c\'est une lettre du code du rideau.'} Tu as ${S.lets.length} lettre${S.lets.length>1?'s':''} sur 5.</p></div>`)}
 
 function act(h){
@@ -379,23 +387,42 @@ function finalLock(){if(S.lets.length<5)return toast(`Le boîtier attend un mot 
   $('#mok').onclick=()=>{const w=typed.map(j=>S.lets[j]).join('');if(w==='MERCI'){close();win()}else{penal(20);typed=[];draw();$('#fb').innerHTML='<div class="ex ko">Le boîtier bipe : code refusé. Relis l\'indice du tableau. (+20 s)</div>'}}};
  draw()}
 
-function win(){S.end=Date.now();save();clearInterval(tick);const s=el();let h=0;for(const c of S.n+s)h=(h*31+c.charCodeAt(0))%9000;
+function win(){S.end=Date.now();save();clearInterval(tick);const s=el();send('Sorti');let h=0;for(const c of S.n+s)h=(h*31+c.charCodeAt(0))%9000;
  $('#play').classList.add('hide');$('#end').classList.remove('hide');
  $('#end').innerHTML=`<h2>Le rideau se lève !</h2><div class="cert"><div class="small" style="color:#6d6255">Le Comptoir certifie que</div><div class="big">${esc(S.n)}</div><div>a l'âme d'un vrai pro de la relation client.</div><div style="font-size:22px;margin-top:8px">Temps : <b>${fmt(s)}</b></div><div>Erreurs : ${S.err} · Aides : ${S.help}${S.bonus?' · Carte cadeau trouvée':''}</div><div class="small" style="color:#6d6255">Code de vérification : ${1000+h}</div></div><p>Montre cet écran au professeur. Le code était <b>MERCI</b> : le mot à dire à chaque client qui part.</p><button id="again">Nouvelle partie</button>`;
  $('#again').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}S=null;startScreen()}}
 
 /* ================= ESPACE PROFESSEUR ================= */
-let pl=[],sorted=false;
-try{const s=JSON.parse(localStorage.getItem('comptoir-eleves'));if(Array.isArray(s))pl=s.filter(x=>x&&typeof x.n==='string').map(x=>({n:x.n,p:+x.p||0}))}catch(e){}
-const psave=()=>{try{localStorage.setItem('comptoir-eleves',JSON.stringify(pl))}catch(e){}};
 const home=()=>location.href.split('#')[0].replace(/^https?:\/\//,'').replace(/index\.html$/,'');
+let live=null,lastRows=null,lastT='';
+function parseCSV(t){const R=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+ if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+ else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}
+ if(f||r.length){r.push(f);R.push(r)}return R}
+const today=()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()};
+async function pull(){try{const r=await fetch(CSV+'&t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const R=parseCSV(await r.text());
+ const H=(R[0]||[]).map(x=>x.toLowerCase());const ix=k=>H.findIndex(x=>x.startsWith(k));
+ const c={d:ix('horo'),n:ix('pr'),p:ix('part'),s:ix('stat'),t:ix('temps'),a:ix('aide')};
+ const byId=new Map();R.slice(1).forEach(row=>{if(!row[c.n])return;if(!(row[c.d]||'').startsWith(today()))return;const id=row[c.p]||row[c.n];
+  const o={n:row[c.n],s:row[c.s]||'',t:+row[c.t]||0,a:row[c.a]||''};const old=byId.get(id);if(!old||old.s!=='Sorti')byId.set(id,o)});
+ lastRows=[...byId.values()];lastT=new Date().toLocaleTimeString('fr-FR');}catch(e){lastRows=lastRows||'err';lastT=new Date().toLocaleTimeString('fr-FR')}
+ drawLive()}
+function drawLive(){const z=$('#live');if(!z)return;
+ if(lastRows===null){z.innerHTML='<p>Chargement des résultats…</p>';return}
+ if(lastRows==='err'){z.innerHTML='<p>Impossible de lire le tableau des résultats pour l\'instant. Vérifiez la connexion, puis attendez la prochaine mise à jour.</p>';return}
+ const out=lastRows.filter(x=>x.s==='Sorti').sort((a,b)=>a.t-b.t),inp=lastRows.filter(x=>x.s!=='Sorti').sort((a,b)=>(parseInt(b.s.replace(/\D/g,''))||0)-(parseInt(a.s.replace(/\D/g,''))||0));
+ const lt=s=>{const m=s.match(/(\d)\/5/);return m?+m[1]:0};
+ z.innerHTML=`<p class="row" style="gap:18px"><b>${out.length} sorti${out.length>1?'s':''}</b><span>${inp.length} en jeu</span><span style="color:#6d6255">Mis à jour à ${esc(lastT)}</span></p>
+ ${lastRows.length?'':'<p>Aucun élève pour l\'instant aujourd\'hui. Les prénoms apparaîtront dès qu\'ils commenceront à jouer.</p>'}
+ <div class="pls">${out.map((x,i)=>`<div class="pl${i<3?' pod':''}"><span class="rk">${i+1}</span><span class="nm">${esc(x.n)}</span><span class="pts" style="font-size:26px">${fmt(x.t)}</span><span class="ctr" style="color:#4a4238">Sorti · ${esc(x.a)}</span></div>`).join('')}
+ ${inp.map(x=>`<div class="pl"><span class="rk" style="font-size:16px;color:#9b9183">•</span><span class="nm">${esc(x.n)}</span><span class="pts" style="font-size:20px">${lt(x.s)}/5</span><span class="ctr" style="color:#4a4238">En jeu · ${esc(x.a)}</span></div>`).join('')}</div>`}
 function prof(){
  const sol=k=>`<li><b>${Q[k].t}</b> : ${Q[k].q.map(x=>esc(x.o[x.a])).join(' · ')}</li>`;
  $('#pin').innerHTML=`<div class="row" style="justify-content:space-between"><h2>Espace professeur</h2><button data-go2="">← Accueil</button></div>
- <div class="go"><div style="flex:1"><div>Tapez cette adresse, puis cliquez sur « Je joue » :</div><div class="url">${esc(home())}</div><div style="opacity:.8;margin-top:6px">Sur téléphone : scannez le QR code.</div></div><div id="qrbox"></div></div>
+ <div class="go"><div style="flex:1"><div>Sur ordinateur : lien sur le Digipad, colonne « Co-intervention maths ». Adresse :</div><div class="url">${esc(home())}</div><div style="opacity:.8;margin-top:6px">Sur téléphone : scannez le QR code.</div></div><div id="qrbox"></div></div>
  <div><h3>Déroulé conseillé (1 h)</h3><div class="plan">
  <div><span class="tm">0:00 · 5 min</span><span>Projeter l'accueil, lire l'histoire à voix haute. Règles : chacun joue seul, une erreur = +20 s, une aide = +30 s.</span></div>
- <div><span class="tm">0:05 · 35 min</span><span>Escape game, sur ordinateur ou téléphone. Chaque élève qui sort montre son certificat : notez son temps dans le classement.</span></div>
+ <div><span class="tm">0:05 · 35 min</span><span>Escape game, sur ordinateur ou téléphone. Les résultats arrivent tout seuls dans « Résultats en direct », en bas de cette page.</span></div>
  <div><span class="tm">0:40 · 15 min</span><span>Correction collective : reprendre au tableau les calculs de remise (prix soldé, taux de remise, rendu de monnaie) et les réponses de relation client.</span></div>
  <div><span class="tm">0:55 · 5 min</span><span>Podium. À retenir : prix soldé = prix × (1 − taux) ; SBAM ; on finit toujours par « merci ».</span></div></div></div>
  <details><summary>Solutions (à ne pas projeter)</summary><ul>
@@ -403,18 +430,10 @@ function prof(){
  ${sol('sbam')} <li>→ lettre M</li>${sol('types')}<li>→ lettre C</li>${sol('soldes')}<li>→ clé de la caisse</li>${sol('ticket')}${sol('phone')}<li>Ticket + téléphone → tiroir-caisse → badge du bureau</li>
  <li><b>Les mots qui comptent</b> : à dire = « Je vais me renseigner pour vous », « Je vous propose aussi ce modèle », « Merci de votre visite » ; le reste à éviter → lettre R</li>
  ${sol('recla')}<li>→ lettre I</li><li><b>Plante</b> : bonus −30 s. <b>Code final : MERCI.</b></li></ul></details>
- <div><div class="row" style="justify-content:space-between"><h3>Classement</h3><div class="row"><button class="pri" id="so">${sorted?'Ordre de saisie':'Afficher le classement'}</button><button id="rz">Remettre à zéro</button></div></div>
- <p>Ajoutez les prénoms (séparés par des virgules), puis notez les points : par exemple 5 points pour la sortie, +3, +2, +1 pour les trois premiers.</p>
- <div class="row" style="max-width:760px"><input id="add" placeholder="Inès, Yanis, Lina…" style="flex:1"><button class="pri" id="ab">Ajouter</button></div>
- <div class="pls" style="margin-top:12px">${(()=>{const o=pl.map((x,i)=>({...x,i}));if(sorted)o.sort((a,b)=>b.p-a.p);return o.map((x,r)=>`<div class="pl${sorted&&r<3&&x.p>0?' pod':''}">${sorted?`<span class="rk">${r+1}</span>`:''}<span class="nm">${esc(x.n)}</span><span class="pts">${x.p}</span><span class="ctr"><button data-i="${x.i}" data-k="-1">−1</button><button data-i="${x.i}" data-k="1">+1</button><button data-i="${x.i}" data-k="3">+3</button><button data-i="${x.i}" data-k="5">+5</button><button class="del" data-d="${x.i}" aria-label="Supprimer">×</button></span></div>`).join('')})()}</div></div>`;
+ <div><h3>Résultats en direct</h3><p style="margin:4px 0 12px">Chaque élève apparaît dès qu'il commence, avec le nombre de lettres trouvées, puis son temps quand il sort. La liste se met à jour toute seule toutes les 15 secondes. Google peut mettre jusqu'à quelques minutes à transmettre les nouveaux résultats.</p><div id="live"></div></div>`;
  $('[data-go2]').onclick=()=>{location.hash=''};
  try{new QRCode($('#qrbox'),{text:location.href.split('#')[0]+'#jeu',width:160,height:160})}catch(e){$('#qrbox').textContent='QR code disponible une fois la page en ligne.'}
- document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{pl[b.dataset.i].p+=+b.dataset.k;psave();prof()});
- document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(b.dataset.c){pl.splice(+b.dataset.d,1);psave();prof()}else{b.dataset.c=1;b.textContent='Sûr ?'}});
- const add=()=>{$('#add').value.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean).forEach(n=>pl.push({n,p:0}));psave();prof();$('#add').focus()};
- $('#ab').onclick=add;$('#add').onkeydown=k=>{if(k.key==='Enter')add()};
- $('#so').onclick=()=>{sorted=!sorted;prof()};
- $('#rz').onclick=()=>{if($('#rz').dataset.c){pl.forEach(t=>t.p=0);psave();prof()}else{$('#rz').dataset.c=1;$('#rz').textContent='Confirmer : tous les points à 0'}}}
+ clearInterval(live);lastRows=null;drawLive();pull();live=setInterval(()=>{if(location.hash==='#prof')pull();else clearInterval(live)},15000)}
 
 /* rideau de l'accueil */
 $('#shut').innerHTML=Array.from({length:9},(_,i)=>`<rect x="40" y="${50+i*16}" width="320" height="12" fill="#6d757a"/>`).join('');
