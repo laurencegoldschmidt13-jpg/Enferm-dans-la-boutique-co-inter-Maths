@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enfermé dans la boutique</title>
+<meta name="claude:search" content="Escape game pédagogique en point and click pour élèves de seconde bac pro relation client. Le joueur explore quatre pièces illustrées d'une boutique de mode (réserve dans le noir avec lampe torche, surface de vente, caisse, bureau), survole et clique sur les objets, répond à des questions à cocher sur l'accueil client et vérifie des prix soldés pour retrouver le code du rideau. Espace professeur avec solutions et classement.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: jeu d'aventure pour ados de 15 ans, mystérieux et drôle, jamais enfantin
+   IDEA: un point and click — la boutique fermée, explorée pièce par pièce à la souris
+   PICTURE: quatre scènes illustrées en SVG, la réserve plongée dans le noir avec une lampe torche
+   COLOUR and TYPE: interface nuit #16130f, jaune #ffc928 pour ce qui brille, rouge étiquette #d7191f ; Archivo Black / Archivo
+   LAYOUT: barre de jeu (pièce, chrono, inventaire) puis la scène plein cadre ; fenêtres de défi par-dessus */
+:root{color-scheme:dark;--bg:#16130f;--ink:#f6f1e8;--soft:#26211b;--line:#3d352c;--yel:#ffc928;--red:#d7191f;--ok:#2fa866}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;line-height:1.08;text-wrap:balance;margin:0}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--yel);border-color:var(--yel);color:#111}
+button:focus-visible,input:focus-visible,.hs:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+input{font:inherit;font-size:18px;min-height:48px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:#0f0d0a;color:var(--ink);width:100%}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ ACCUEIL ============ -->
+<style>
+#home{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:24px;padding:clamp(24px,5vw,72px)}
+#home h1{font-size:clamp(40px,6vw,74px);color:var(--yel)}
+#home p{max-width:44ch;font-size:19px}
+#home .btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+#home .btns button{min-height:58px;font-size:19px}
+.sig{font-size:14px;color:#b9ae9f;margin-top:22px}
+@media(max-width:760px){#home{grid-template-columns:1fr}#home svg{order:-1}}
+</style>
+<section id="home">
+  <div>
+    <h1>Enfermé dans la boutique</h1>
+    <p>18 h 59, premier jour de stage. Le rideau métallique vient de se fermer… avec toi à l'intérieur. Explore la boutique, fouille chaque objet et prouve que tu as l'âme d'un vrai pro de la vente pour trouver le code de sortie.</p>
+    <div class="btns"><button class="pri" data-go="jeu">Je joue</button><button data-go="prof">Espace professeur</button></div>
+    <div class="sig">Seconde MRC · co-intervention mathématiques / enseignement professionnel<br>Mr GHEDAB – Mme GOLDSCHMIDT</div>
+  </div>
+  <svg viewBox="0 0 400 300" width="100%" aria-hidden="true">
+    <rect x="40" y="40" width="320" height="230" rx="6" fill="#2a241d"/>
+    <g id="shut"></g>
+    <rect x="30" y="28" width="340" height="22" rx="4" fill="#3a332b"/>
+    <rect x="160" y="200" width="80" height="44" rx="6" fill="#111"/><rect x="170" y="210" width="60" height="14" fill="#2fa866"/>
+    <text x="200" y="221" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="11" fill="#0b2e1a">CODE ?</text>
+    <g transform="translate(200 150)"><circle r="34" fill="#ffc928"/><text y="12" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="34" fill="#111">?</text></g>
+  </svg>
+</section>
+
+<!-- ============ JEU ============ -->
+<style>
+#jeu{min-height:100vh;display:flex;flex-direction:column}
+#hud{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px max(2vw,12px);background:#0d0b09;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:4}
+#hud .room{font-family:"Archivo Black";font-size:20px;color:var(--yel)}
+#hud .clk{font-family:"Archivo Black";font-size:22px;margin-left:auto;white-space:nowrap}
+#inv{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-size:14px;font-weight:700;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.lt{display:inline-grid;place-items:center;width:30px;height:34px;border-radius:6px;background:var(--yel);color:#111;font-family:"Archivo Black";font-size:18px}
+.lt.no{background:var(--soft);color:#6d6255;border:1px solid var(--line)}
+#hud button{min-height:38px;padding:0 12px;font-size:15px}
+#sc{position:relative;width:min(100%,1180px);margin:12px auto 0;padding:0 max(1vw,6px)}
+#sv{display:block;width:100%;height:auto;border-radius:12px;touch-action:manipulation;user-select:none}
+.hs{cursor:pointer;outline:none}
+.hs:hover,.hs:focus-visible{filter:drop-shadow(0 0 5px #ffe27a) drop-shadow(0 0 14px #ffc928)}
+.dark .hs:hover{filter:none}
+#sv.rv .hs{animation:pul .7s 3}
+@keyframes pul{50%{filter:drop-shadow(0 0 8px #fff) drop-shadow(0 0 22px #ffc928)}}
+#tip{position:absolute;pointer-events:none;background:#111;color:#fff;border:1px solid var(--yel);border-radius:8px;padding:4px 10px;font-size:15px;font-weight:700;white-space:nowrap;transform:translate(-50%,-140%);opacity:0;transition:opacity .12s}
+.help{width:min(100%,1180px);margin:8px auto 24px;padding:0 max(1vw,6px);font-size:15px;color:#b9ae9f}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111;border:2px solid var(--yel);color:#fff;border-radius:12px;padding:12px 18px;font-weight:700;max-width:min(92vw,560px);text-align:center;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+/* fenêtres */
+#md{position:fixed;inset:0;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:16px;z-index:10}
+#md .box{background:#fbf7f0;color:#16130f;border-radius:16px;width:min(100%,680px);max-height:92vh;overflow:auto;padding:clamp(18px,3vw,30px);display:grid;gap:14px;position:relative}
+#md h3{font-size:clamp(22px,3vw,30px)}
+#md .x{position:absolute;top:10px;right:10px;border-color:#ccc;color:#16130f;min-width:44px;padding:0}
+#md .k{font-size:14px;font-weight:700;color:var(--red)}
+#md .q{font-size:19px;font-weight:600}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;border:2px solid #d6cfc4;background:#fff;color:#16130f;padding:10px 14px;border-radius:12px;font-weight:600;min-height:52px}
+.opt::before{content:"";flex:none;width:22px;height:22px;border:2px solid #9b9183;border-radius:6px;background:#fff}
+.opt:hover{border-color:#16130f}
+.opt.good{border-color:var(--ok);background:#e6f6ec}.opt.good::before{background:var(--ok);border-color:var(--ok)}
+.opt.bad{border-color:var(--red);background:#fde8e8;opacity:.75}.opt.bad::before{background:var(--red);border-color:var(--red)}
+.ex{background:#eef7f1;border-left:6px solid var(--ok);border-radius:0 10px 10px 0;padding:10px 14px;font-size:16px}
+.ex.ko{background:#fdeeee;border-color:var(--red)}
+.bar{display:flex;gap:4px}.bar i{flex:1;height:6px;border-radius:3px;background:#e2dacd}.bar i.on{background:var(--yel)}
+#md button.pri{justify-self:start}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #e2dacd}
+.pr .tg{display:flex;gap:6px}.pr .tg button{min-height:40px;padding:0 10px;font-size:14px;border-color:#bbb;color:#16130f}
+.pr .tg button.sel{background:#16130f;color:#fff;border-color:#16130f}
+.pr.ko{background:#fdeeee}
+.ticket{font-family:ui-monospace,Menlo,monospace;font-size:15px;background:#fff;border:1px dashed #aaa;padding:12px 16px;border-radius:4px;max-width:360px}
+.ticket div{display:flex;justify-content:space-between;gap:12px}
+.slots{display:flex;gap:8px;justify-content:center}
+.slots span{width:52px;height:62px;border-radius:10px;border:2px dashed #b5aa9a;display:grid;place-items:center;font-family:"Archivo Black";font-size:30px}
+.tiles{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.tiles button{width:56px;height:62px;padding:0;background:var(--yel);border-color:var(--yel);color:#111;font-family:"Archivo Black";font-size:28px}
+.tiles button:disabled{opacity:.25}
+.tagcard{display:flex;gap:16px;align-items:center;background:#ffc928;border-radius:12px;padding:14px 18px;font-weight:700}
+.tagcard .p{font-family:"Archivo Black";font-size:28px}
+.tagcard s{text-decoration-color:var(--red);text-decoration-thickness:3px}
+/* intro / fin */
+.panel{width:min(100%,640px);margin:clamp(20px,6vh,60px) auto;padding:0 16px;display:grid;gap:16px}
+.panel h2{font-size:clamp(30px,6vw,44px);color:var(--yel)}
+.cert{background:#fbf7f0;color:#16130f;border-radius:16px;padding:26px;text-align:center;display:grid;gap:6px;border:6px double #c9a227}
+.cert .big{font-size:clamp(30px,6vw,44px)}
+.small{font-size:14px;color:#b9ae9f}
+</style>
+<section id="jeu" class="hide">
+  <div id="start" class="panel"></div>
+  <div id="play" class="hide">
+    <div id="hud"><span class="room" id="rn"></span><div id="inv"></div><button id="aide">Aide (+30 s)</button><span class="clk" id="clk">0:00</span></div>
+    <div id="sc"><svg id="sv" viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg"></svg><div id="tip"></div></div>
+    <p class="help">Passe la souris sur les objets pour les repérer, clique pour les examiner. Sur téléphone, touche-les. Une erreur ajoute 20 secondes à ton temps.</p>
+  </div>
+  <div id="end" class="panel hide"></div>
+</section>
+<div id="md" class="hide"><div class="box" id="mb"></div></div>
+<div id="toast" role="status"></div>
+
+<!-- ============ ESPACE PROFESSEUR ============ -->
+<style>
+#prof{background:#fbf7f0;color:#16130f;min-height:100vh;color-scheme:light}
+#prof .in{width:min(100%,1180px);margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px);display:grid;gap:26px}
+#prof h2{font-size:clamp(30px,4vw,48px)}
+#prof h3{font-size:24px}
+#prof button{border-color:#16130f;color:#16130f}#prof button.pri{color:#111}
+#prof input{background:#fff;color:#16130f;border-color:#cfc6b8}
+.go{display:flex;flex-wrap:wrap;gap:24px;align-items:center;background:#16130f;color:#fff;border-radius:16px;padding:22px}
+.go .url{font-family:"Archivo Black";font-size:clamp(22px,3.2vw,44px);overflow-wrap:anywhere;color:var(--yel)}
+#qrbox{background:#fff;padding:10px;border-radius:8px;width:180px;height:180px;color:#16130f;font-size:14px}
+#qrbox img,#qrbox canvas{width:160px!important;height:160px!important}
+.plan{border-top:2px solid #16130f}
+.plan div{display:grid;grid-template-columns:8em minmax(0,1fr);gap:16px;padding:10px 0;border-bottom:1px solid #ddd3c4}
+.plan .tm{font-family:"Archivo Black";white-space:nowrap}
+details{background:#fff;border-radius:12px;padding:14px 18px;border:1px solid #e2dacd}
+summary{font-weight:700;cursor:pointer;min-height:32px}
+details li{margin:4px 0}
+.pls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px}
+.pl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"rk nm pts" "ct ct ct";align-items:center;gap:6px 12px;background:#efe8dc;border-radius:12px;padding:10px 14px;border-left:8px solid #d6cdbf}
+.pl.pod{border-left-color:var(--yel)}.pl .rk{grid-area:rk;font-family:"Archivo Black";font-size:22px}
+.pl .nm{grid-area:nm;font-weight:700;font-size:20px;overflow-wrap:anywhere}.pl .pts{grid-area:pts;font-family:"Archivo Black";font-size:34px;line-height:1}
+.pl .ctr{grid-area:ct;display:flex;gap:6px;flex-wrap:wrap}.pl .ctr button{min-height:40px;padding:0 12px}.pl .del{margin-left:auto}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media(max-width:600px){.plan div{grid-template-columns:1fr;gap:2px}}
+</style>
+<section id="prof" class="hide"><div class="in" id="pin"></div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const fr=s=>s.replace(/ ([:;!?»%€])/g,' $1').replace(/« /g,'« ');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= CONTENU DES DÉFIS ================= */
+const TAGS={
+ t1:{a:"Sweat à capuche",p:40,r:25,s:30,ok:true,e:"25 % de 40 € = 10 €. 40 − 10 = 30 € : l'étiquette est juste."},
+ t2:{a:"Baskets",p:80,r:25,s:55,ok:false,e:"25 % de 80 € = 20 €. Le bon prix est 60 €, pas 55 €."},
+ t3:{a:"Doudoune",p:120,r:50,s:60,ok:true,e:"−50 %, c'est la moitié : 120 ÷ 2 = 60 €. L'étiquette est juste."}};
+const Q={
+ sbam:{t:"L'affiche de l'accueil",i:"La gérante a scotché un petit quiz sous l'affiche.",l:"M",q:[
+  {q:"La règle d'or de l'accueil « SBAM » veut dire :",o:["Silence, Bonjour, Attente, Merci","Sourire, Bonjour, Au revoir, Merci","Sourire, Boutique, Accueil, Magasin"],a:1,e:"Sourire, Bonjour, Au revoir, Merci : quatre réflexes avec chaque client."},
+  {q:"Un client entre pendant que tu ranges un rayon. Tu :",o:["Continues de ranger, il viendra te voir s'il a besoin","Lèves la tête, souris et dis bonjour","Cries « J'arrive ! » depuis la réserve"],a:1,e:"Le client doit se sentir vu dès son arrivée, même si tu es occupé."},
+  {q:"Pour aborder une cliente qui regarde les robes, la meilleure phrase est :",o:["« Je peux vous aider ? »","« Bonjour, vous cherchez une tenue pour une occasion particulière ? »","« Vous achetez ou vous regardez ? »"],a:1,e:"Une question ouverte lance la conversation. « Je peux vous aider ? » appelle souvent un « Non merci »."}]},
+ types:{t:"La cliente devant le miroir",i:"Une cliente oubliée ! Elle te teste : « Devine quel genre de client je suis… »",l:"C",q:[
+  {q:"« Je n'ai que cinq minutes, ma voiture est mal garée ! »",o:["Client bavard","Client pressé","Client indécis"],a:1,e:"Client pressé : va droit à l'essentiel, propose un ou deux articles."},
+  {q:"« Le bleu ou le noir… ou le bleu ? Vous en pensez quoi, vous ? »",o:["Client indécis","Client connaisseur","Client mécontent"],a:0,e:"Client indécis : limite le choix et rassure-le avec des arguments."},
+  {q:"« Ma fille aussi a fait du commerce, d'ailleurs l'été dernier en vacances… »",o:["Client pressé","Client mécontent","Client bavard"],a:2,e:"Client bavard : écoute avec le sourire, puis ramène doucement la discussion vers l'achat."},
+  {q:"« Ce coton est bio et certifié ? Il fait quel grammage ? »",o:["Client connaisseur","Client indécis","Client bavard"],a:0,e:"Client connaisseur : sois précis et technique, ne bluffe jamais."},
+  {q:"« C'est la troisième fois que je viens pour ce retour, c'est inadmissible ! »",o:["Client pressé","Client mécontent","Client connaisseur"],a:1,e:"Client mécontent : écoute sans couper, reste calme et cherche une solution."}]},
+ soldes:{t:"Le rayon soldes",i:"La clé de la caisse est accrochée au panneau, sous un cadenas. Pour l'ouvrir, vérifie les prix.",give:["cleCaisse","clé de la caisse"],q:[
+  {q:"Ce jean affiche 50 € avec −20 %. Il coûte maintenant :",o:["30 €","40 €","45 €"],a:1,e:"20 % de 50 € = 10 €, donc 50 − 10 = 40 €."},
+  {q:"Ce pull à 30 € est soldé à −50 %. Il coûte :",o:["15 €","20 €","25 €"],a:0,e:"−50 %, c'est la moitié du prix : 30 ÷ 2 = 15 €."},
+  {q:"Une veste passe de 60 € à 45 €. La remise est de :",o:["15 %","25 %","45 %"],a:1,e:"Remise : 15 €. 15 ÷ 60 = 0,25, soit 25 %."}]},
+ ticket:{t:"Le dernier ticket de caisse",i:"La dernière cliente de la journée a laissé son ticket. La gérante a noté : « Vérifie-le ! »",done:"ticket",q:[
+  {q:"Une ligne de ce ticket est fausse. Laquelle ?",html:'<div class="ticket"><div><span>Sweat 40 € −25 %</span><b>30,00</b></div><div><span>Jean 60 € −50 %</span><b>30,00</b></div><div><span>Casquette 20 € −10 %</span><b>19,00</b></div><div style="border-top:1px dashed #aaa;margin-top:6px;padding-top:6px"><span>TOTAL</span><b>79,00</b></div></div>',o:["Le sweat","Le jean","La casquette"],a:2,e:"10 % de 20 € = 2 €. La casquette devait coûter 18 €, et le total 78 €."},
+  {q:"La cliente avait payé 79 € avec un billet de 100 €. Combien lui avait-on rendu ?",o:["21 €","29 €","31 €"],a:0,e:"100 − 79 = 21 €."},
+  {q:"Elle revient le lendemain : « Vous m'avez compté 1 € de trop ! » Tu réponds :",o:["« C'est 1 €, ce n'est pas grave. »","« Vous avez raison, toutes mes excuses, je vous rembourse tout de suite. »","« C'est la machine qui a calculé, pas moi. »"],a:1,e:"On reconnaît l'erreur, on s'excuse et on corrige : le client repart confiant."}]},
+ phone:{t:"Le téléphone sonne !",i:"À 19 h passées ? Tu décroches…",done:"phone",q:[
+  {q:"Tu décroches en disant :",o:["« Allô ? »","« Le Comptoir, bonjour, je vous écoute. »","« Ouais ? »"],a:1,e:"Nom de la boutique, bonjour, puis une formule d'écoute : le client sait tout de suite où il appelle."},
+  {q:"Le client demande un article que tu ne connais pas :",o:["« Je ne sais pas. »","« Je vérifie et je vous rappelle dans dix minutes. Puis-je avoir votre numéro ? »","Tu raccroches discrètement"],a:1,e:"On ne laisse jamais un client sans réponse : on s'engage à le rappeler."},
+  {q:"Il veut 3 t-shirts à 12 € avec l'offre « −10 % sur le total ». Tu annonces :",o:["32,40 €","33,00 €","36,00 €"],a:0,e:"3 × 12 = 36 €. 10 % de 36 = 3,60 €. 36 − 3,60 = 32,40 €."}]},
+ recla:{t:"L'ordinateur de la gérante",i:"Un message clignote : « Dernier test ! Un client mécontent arrive… »",l:"I",q:[
+  {q:"« Ce pull a rétréci au premier lavage ! » Tu réponds :",o:["« Vous l'avez sûrement mal lavé. »","« Je suis désolé pour ce désagrément. Avez-vous votre ticket ? Cherchons une solution ensemble. »","« Il faut voir avec la gérante, elle revient lundi. »"],a:1,e:"On s'excuse pour le désagrément, puis on passe à la solution."},
+  {q:"Le client hausse le ton. Tu :",o:["Hausses le ton toi aussi","L'écoutes sans l'interrompre, restes calme et reformules sa demande","Pars dans la réserve en attendant que ça passe"],a:1,e:"Écouter, rester calme, reformuler : la colère retombe d'elle-même."},
+  {q:"Tu lui proposes un avoir de 20 % sur le pull à 45 €. L'avoir vaut :",o:["4,50 €","9 €","20 €"],a:1,e:"20 % de 45 € = 45 × 0,20 = 9 €."},
+  {q:"Pour conclure, tu dis :",o:["« Bon, c'est réglé. Au revoir. »","« Merci de votre patience, et à bientôt au Comptoir ! »","Rien, il est déjà parti"],a:1,e:"On termine toujours sur une note positive, même après un problème."}]}
+};
+const PHRASES=[["« Ce n'est pas mon rayon. »",0],["« Je vais me renseigner pour vous. »",1],["« Il n'y en a plus, c'est comme ça. »",0],["« Je vous propose aussi ce modèle, très proche. »",1],["« Attendez, je finis mon message. »",0],["« Merci de votre visite, bonne journée ! »",1]];
+const DECOYS={manne:["Le mannequin te fixe. Il ne dira rien.","Toujours pas un mot. Il est très professionnel.","Tu lui as dit bonjour. Au moins, tu appliques le SBAM."],cint:["Un carton plein de cintres. Environ 400. Personne ne les comptera ce soir."]};
+// accents insécables
+for(const k in Q){Q[k].t=fr(Q[k].t);Q[k].i=fr(Q[k].i);Q[k].q.forEach(o=>{o.q=fr(o.q);o.o=o.o.map(fr);o.e=fr(o.e)})}
+for(const k in TAGS)TAGS[k].e=fr(TAGS[k].e);PHRASES.forEach(p=>p[0]=fr(p[0]));
+const LETTERS=["E","M","C","R","I"];
+const ROOMS={reserve:"La réserve",surface:"La surface de vente",caisse:"La caisse",bureau:"Le bureau de la gérante"};
+
+/* ================= ÉTAT ================= */
+const KEY='comptoir-partie';
+let S=null,tick=null,decoyN=0;
+const fresh=n=>({n,t0:Date.now(),pen:0,err:0,help:0,room:'reserve',light:0,tags:{},items:[],lets:[],done:{},bonus:0,end:0});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));return s&&typeof s.n==='string'?s:null}catch(e){return null}};
+const el=()=>Math.max(0,Math.round(((S.end||Date.now())-S.t0)/1000)+S.pen);
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const has=i=>S.items.some(x=>x[0]===i);
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
+function penal(n){S.pen+=n;S.err++;save();hud()}
+
+/* ================= ROUTAGE ================= */
+function route(){const h=location.hash.slice(1);
+ $('#home').classList.toggle('hide',h==='jeu'||h==='prof');$('#jeu').classList.toggle('hide',h!=='jeu');$('#prof').classList.toggle('hide',h!=='prof');
+ if(h==='jeu')startScreen();if(h==='prof')prof();}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go});
+addEventListener('hashchange',route);
+
+/* ================= ÉCRAN DE DÉPART ================= */
+function startScreen(){
+ const old=load();$('#play').classList.add('hide');$('#end').classList.add('hide');$('#start').classList.remove('hide');
+ if(S&&!S.end){$('#start').classList.add('hide');$('#play').classList.remove('hide');return}
+ $('#start').innerHTML=`<h2>Enfermé dans la boutique</h2>
+ <p>C'est ton premier jour de stage au <b>Comptoir</b>, une boutique de mode du centre commercial. Tu finissais de ranger la réserve quand tu as entendu le rideau métallique se fermer. La gérante est partie… et tu es enfermé à l'intérieur !</p>
+ <p>Pour sortir, il te faut le code du rideau. Fouille les 4 pièces de la boutique, résous les défis et récupère les lettres du code. Le chrono tourne !</p>
+ <label for="nm"><b>Ton prénom</b></label><input id="nm" maxlength="30" autocomplete="off">
+ <button class="pri" id="go">Entrer dans la réserve</button><div id="nmm" style="color:#ff8a8a;font-weight:700"></div>
+ ${old&&!old.end?`<button id="rs">Reprendre la partie de ${esc(old.n)}</button>`:''}`;
+ $('#go').onclick=()=>{const n=$('#nm').value.trim();if(!n){$('#nmm').textContent='Écris ton prénom pour commencer.';return}S=fresh(n);save();begin()};
+ $('#nm').onkeydown=k=>{if(k.key==='Enter')$('#go').click()};
+ if($('#rs'))$('#rs').onclick=()=>{S=old;begin()};}
+function begin(){$('#start').classList.add('hide');$('#play').classList.remove('hide');clearInterval(tick);tick=setInterval(()=>{$('#clk').textContent=fmt(el())},1000);render();
+ if(!S.done.intro){S.done.intro=1;save();note("Il fait tout noir…","<p>Tu es dans la réserve et la lumière est éteinte. Heureusement, tu as ta lampe torche : <b>déplace la souris</b> (ou ton doigt) pour éclairer la pièce.</p><p>Commence par trouver l'interrupteur… et le message que la gérante a laissé sur la porte.</p>")}}
+
+/* ================= HUD ================= */
+function hud(){$('#rn').textContent=ROOMS[S.room];$('#clk').textContent=fmt(el());
+ $('#inv').innerHTML=LETTERS.map(l=>`<span class="lt ${S.lets.includes(l)?'':'no'}">${S.lets.includes(l)?l:'?'}</span>`).join('')+S.items.map(x=>`<span class="chip">${esc(x[1])}</span>`).join('');}
+$('#aide').onclick=()=>{S.pen+=30;S.help++;save();hud();const v=$('#sv');v.classList.remove('rv');void v.getBoundingClientRect();v.classList.add('rv');
+ if(S.room==='reserve'&&!S.light){const d=$('#dk');if(d){d.style.opacity=0;setTimeout(()=>d.style.opacity=1,1800)}}toast(hint())};
+function hint(){const r=S.room,d=S.done;
+ if(r==='reserve'){if(!S.light)return"L'interrupteur est sur le mur, à gauche de la porte.";if(Object.keys(S.tags).length<3)return"Les 3 étiquettes rouges : une sur un carton en haut, une au sol près de l'étagère, une dans le coin en bas à droite.";if(!has('cle'))return"Une petite clé brille sur l'étagère de droite.";return"Tu as tout : ouvre la porte !"}
+ if(r==='surface'){if(!S.lets.includes('M'))return"L'affiche au mur cache un quiz.";if(!S.lets.includes('C'))return"La cliente devant le miroir veut te parler.";if(!has('cleCaisse'))return"Le panneau rouge du rayon soldes cache une clé.";return"Direction la caisse, à droite."}
+ if(r==='caisse'){if(!d.ticket)return"Un ticket traîne sur le comptoir.";if(!d.phone)return"Le téléphone sonne toujours.";if(!S.lets.includes('R'))return"L'affiche « Les mots qui comptent » te propose un tri.";if(!has('badge'))return"Le tiroir-caisse peut maintenant s'ouvrir.";return"Le badge ouvre le bureau, à droite."}
+ if(!S.lets.includes('I'))return"L'ordinateur affiche un message.";return"Le tableau en liège donne l'indice du code. Le boîtier est à côté du rideau."}
+
+/* ================= SCÈNES ================= */
+const hs=(id,label,inner)=>`<g class="hs" data-h="${id}" data-l="${esc(label)}" tabindex="0" role="button" aria-label="${esc(label)}">${inner}</g>`;
+const hit=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000" fill-opacity="0"/>`;
+const arrow=(id,x,label,left)=>hs(id,label,`${hit(x-60,505,120,80)}<circle cx="${x}" cy="540" r="28" fill="#16130f" stroke="#ffc928" stroke-width="3"/><path d="${left?`M${x+8} 526l-14 14 14 14`:`M${x-8} 526l14 14-14 14`}" stroke="#ffc928" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="${x}" y="590" text-anchor="middle" font-family="Archivo, Arial, sans-serif" font-weight="700" font-size="17" fill="#fff" paint-order="stroke" stroke="#16130f" stroke-width="4">${label}</text>`);
+const tagG=(id,x,y,r)=>S.tags[id]?'':hs(id,'Une étiquette rouge',`${hit(x-14,y-14,62,48)}<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0h26l10 10-10 10H0z" fill="#d7191f"/><circle cx="7" cy="10" r="3" fill="#fbe3e3"/></g>`);
+
+function scReserve(){let s=`<rect width="1000" height="600" fill="#6b5442"/><rect y="470" width="1000" height="130" fill="#43342a"/><rect y="462" width="1000" height="10" fill="#54412f"/>`;
+ for(const x of [50,390]){s+=`<rect x="${x}" y="110" width="12" height="360" fill="#3b2c20"/><rect x="${x+288}" y="110" width="12" height="360" fill="#3b2c20"/>`;for(const y of [190,290,390])s+=`<rect x="${x}" y="${y}" width="300" height="12" fill="#8a6545"/>`}
+ [[70,140,80,50],[160,150,70,40],[240,130,90,60],[400,140,100,50],[520,150,60,40],[70,240,110,50],[200,250,60,40],[410,235,80,55],[500,250,70,40],[90,345,70,45],[180,330,100,60],[430,340,120,50],[580,350,60,40]].forEach(([x,y,w,h])=>s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#b98a55"/><rect x="${x}" y="${y}" width="${w}" height="6" fill="#d6a971"/><rect x="${x+w/2-4}" y="${y}" width="8" height="${h}" fill="#e6c79a" opacity=".55"/>`);
+ s+=`<line x1="500" y1="0" x2="500" y2="40" stroke="#222" stroke-width="3"/><circle cx="500" cy="52" r="14" fill="${S.light?'#fff3b0':'#8d8470'}"/>`;
+ s+=hs('door','Porte vers la surface de vente',`<rect x="762" y="152" width="146" height="318" fill="#2f251c"/><rect x="770" y="160" width="130" height="310" fill="#4e3d2f"/><rect x="782" y="172" width="106" height="130" fill="#5a4737"/><rect x="782" y="316" width="106" height="140" fill="#5a4737"/><circle cx="880" cy="320" r="7" fill="#d8b25a"/><rect x="780" y="122" width="110" height="24" rx="4" fill="#16130f"/><text x="835" y="139" text-anchor="middle" font-family="Archivo, Arial, sans-serif" font-weight="700" font-size="13" fill="#ffc928">SURFACE DE VENTE</text>`);
+ s+=hs('postit','Un post-it sur la porte',`<g transform="rotate(-6 830 228)"><rect x="805" y="200" width="54" height="54" fill="#ffe66b"/><path d="M813 216h38M813 228h30M813 240h34" stroke="#7a6a20" stroke-width="3"/></g>`);
+ s+=hs('sw','Un interrupteur',`${hit(722,280,44,64)}<rect x="732" y="292" width="24" height="38" rx="3" fill="#e8e1d2"/><rect x="739" y="${S.light?300:310}" width="10" height="14" rx="2" fill="#9a907f"/>`);
+ s+=hs('cint','Un carton de cintres',`<rect x="300" y="415" width="120" height="58" fill="#a87b4a"/><rect x="300" y="415" width="120" height="7" fill="#c9965e"/><text x="360" y="452" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="15" fill="#5a3f22">CINTRES</text>`);
+ if(!has('cle'))s+=hs('key','Une petite clé',`${hit(596,262,54,30)}<g transform="translate(604 278)"><circle r="8" fill="none" stroke="#e8c047" stroke-width="5"/><path d="M8 0h28M28 0v8M34 0v6" stroke="#e8c047" stroke-width="5"/></g>`);
+ s+=tagG('t1',258,108,-12)+tagG('t2',940,520,18)+tagG('t3',96,440,-25);
+ if(!S.light)s+=`<defs><radialGradient id="rg"><stop offset="0" stop-color="#000"/><stop offset=".55" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient><mask id="fm"><rect width="1000" height="600" fill="#fff"/><circle id="fl" cx="300" cy="300" r="130" fill="url(#rg)"/></mask></defs><rect id="dk" width="1000" height="600" fill="#050403" opacity="1" fill-opacity=".985" mask="url(#fm)" pointer-events="none" style="transition:opacity .4s"/>`;
+ return s}
+function scSurface(){let s=`<rect width="1000" height="600" fill="#efe5d8"/><rect y="440" width="1000" height="160" fill="#c4915f"/><rect y="432" width="1000" height="10" fill="#dccdb8"/>`;
+ for(const y of [478,522,572])s+=`<line x1="0" y1="${y}" x2="1000" y2="${y}" stroke="#a87648" stroke-width="2"/>`;
+ s+=`<rect x="60" y="176" width="290" height="8" fill="#4a4a4a"/><rect x="70" y="176" width="8" height="262" fill="#4a4a4a"/><rect x="332" y="176" width="8" height="262" fill="#4a4a4a"/>`;
+ ["#2b6cb0","#d7191f","#1f8a4c","#f0b429","#6b4ea2","#16130f","#e07a3f"].forEach((c,i)=>{const x=86+i*35;s+=`<path d="M${x+15} 180v10l-15 10h30z" fill="none" stroke="#777" stroke-width="2"/><rect x="${x}" y="200" width="30" height="${110+((i*37)%40)}" rx="4" fill="${c}"/>`});
+ s+=hs('soldes','Le panneau du rayon soldes',`<line x1="200" y1="176" x2="200" y2="122" stroke="#4a4a4a" stroke-width="3"/><path d="M150 80h110l20 22-20 22H150z" fill="#d7191f"/><circle cx="160" cy="102" r="5" fill="#fff"/><text x="215" y="110" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="22" fill="#fff">SOLDES</text><g transform="translate(250 140)">${has('cleCaisse')?'':`<circle r="9" fill="none" stroke="#e8c047" stroke-width="4"/><path d="M0 9v22M0 24h7M0 30h5" stroke="#e8c047" stroke-width="4"/>`}</g>`);
+ s+=hs('manne','Un mannequin',`<line x1="450" y1="400" x2="450" y2="436" stroke="#555" stroke-width="6"/><ellipse cx="450" cy="438" rx="34" ry="6" fill="#555"/><path d="M420 230q30-14 60 0l-6 80q-4 50 6 90h-60q10-40 6-90z" fill="#e9dccb" stroke="#bfae96" stroke-width="2"/><circle cx="450" cy="205" r="20" fill="#e9dccb" stroke="#bfae96" stroke-width="2"/><path d="M420 236q30 18 60 0l-4 40h-52z" fill="#1f8a4c"/>`);
+ s+=hs('sbam','Une affiche au mur',`<rect x="555" y="78" width="150" height="190" fill="#fff" stroke="#16130f" stroke-width="3"/><rect x="555" y="78" width="150" height="44" fill="#16130f"/><text x="630" y="107" text-anchor="middle" font-family="Archivo, Arial, sans-serif" font-weight="700" font-size="15" fill="#ffc928">LA RÈGLE D'OR</text><text x="630" y="190" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="34" textLength="128" lengthAdjust="spacingAndGlyphs" fill="#d7191f">S·B·A·M</text><text x="630" y="235" text-anchor="middle" font-family="Archivo, Arial, sans-serif" font-size="14" fill="#555">Quiz au dos ↓</text>`);
+ s+=`<rect x="806" y="110" width="96" height="324" rx="6" fill="#bfd6df" stroke="#8a6545" stroke-width="8"/><path d="M830 140l40 80M840 250l30 60" stroke="#fff" stroke-width="6" opacity=".6"/>`;
+ s+=hs('types','Une cliente devant le miroir',`<rect x="702" y="370" width="16" height="64" fill="#2b2b2b"/><rect x="728" y="370" width="16" height="64" fill="#2b2b2b"/><path d="M696 250q27-16 54 0l12 128h-78z" fill="#2b6cb0"/><circle cx="723" cy="220" r="24" fill="#a86b45"/><path d="M698 216q4-32 26-30 24-2 26 30-8-14-26-14-18 0-26 14z" fill="#2a1a12"/><rect x="756" y="320" width="26" height="30" rx="4" fill="#d7191f"/><g transform="translate(760 160)"><rect x="0" y="0" width="54" height="40" rx="10" fill="#fff" stroke="#16130f" stroke-width="2"/><path d="M8 40l-6 12 16-12" fill="#fff" stroke="#16130f" stroke-width="2"/><text x="27" y="30" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="24" fill="#16130f">?</text></g>`);
+ s+=arrow('toReserve',60,'Réserve',1)+arrow('toCaisse',940,'Caisse',0);return s}
+function scCaisse(){let s=`<rect width="1000" height="600" fill="#e7edef"/><rect y="430" width="1000" height="170" fill="#8f9aa0"/><rect y="424" width="1000" height="8" fill="#c4ccd0"/>`;
+ s+=`<rect x="180" y="330" width="580" height="150" fill="#7a4e33"/><rect x="170" y="318" width="600" height="16" fill="#a8714a"/><rect x="200" y="350" width="540" height="110" fill="#6a432c"/>`;
+ s+=hs('phrases',"Une affiche « Les mots qui comptent »",`<rect x="64" y="84" width="170" height="180" fill="#fff" stroke="#16130f" stroke-width="3"/><text x="149" y="112" text-anchor="middle" font-family="Archivo, Arial, sans-serif" font-weight="700" font-size="14" textLength="150" lengthAdjust="spacingAndGlyphs" fill="#16130f">LES MOTS QUI COMPTENT</text>${[140,170,200,230].map((y,i)=>`<circle cx="86" cy="${y}" r="7" fill="${i%2?'#d7191f':'#2fa866'}"/><rect x="100" y="${y-4}" width="${110-(i*13)%40}" height="8" rx="4" fill="#cfc6b8"/>`).join('')}`);
+ s+=hs('phone','Le téléphone',`${hit(240,250,90,70)}<rect x="248" y="292" width="76" height="26" rx="6" fill="#d0d0d0"/><path d="M250 290q36-30 72 0l-8 6q-28-18-56 0z" fill="#16130f"/>${S.done.phone?'':'<path d="M240 262l-12-10M286 248v-16M332 262l12-10" stroke="#d7191f" stroke-width="4" stroke-linecap="round"/>'}`);
+ s+=hs('ticket','Un ticket de caisse',`${hit(380,270,80,50)}<path d="M398 318v-36q10-6 20 0t20 0v36z" fill="#fff" stroke="#aaa"/><path d="M404 292h28M404 300h22M404 308h26" stroke="#888" stroke-width="2"/>`);
+ s+=hs('tiroir','La caisse enregistreuse',`<rect x="520" y="228" width="160" height="80" rx="8" fill="#2d2d2d"/><rect x="538" y="240" width="70" height="30" rx="3" fill="#6fd3a0"/><text x="573" y="261" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="14" fill="#0b2e1a">${has('badge')?'OUVERT':'BLOQUÉ'}</text>${[0,1,2].map(r=>[0,1,2].map(c=>`<rect x="${620+c*18}" y="${240+r*18}" width="14" height="14" rx="3" fill="#777"/>`).join('')).join('')}<rect x="512" y="300" width="176" height="20" rx="4" fill="#444"/><rect x="580" y="307" width="40" height="5" rx="2" fill="#222"/>`);
+ s+=hs('toBureau','Porte du bureau',`<rect x="846" y="136" width="118" height="296" fill="#3f4b52"/><rect x="854" y="144" width="102" height="288" fill="#5b6b73"/><rect x="870" y="176" width="70" height="26" rx="4" fill="#fff"/><text x="905" y="194" text-anchor="middle" font-family="Archivo, Arial, sans-serif" font-weight="700" font-size="13" fill="#16130f">BUREAU</text><rect x="930" y="280" width="16" height="30" rx="3" fill="#222"/><circle cx="938" cy="290" r="3" fill="${has('badge')?'#2fa866':'#d7191f'}"/>`);
+ s+=arrow('toSurface',60,'Surface',1);return s}
+function scBureau(){let s=`<rect width="1000" height="600" fill="#dbe3d3"/><rect y="450" width="1000" height="150" fill="#6f5847"/><rect y="444" width="1000" height="8" fill="#b9c4b0"/>`;
+ s+=`<rect x="900" y="60" width="100" height="390" fill="#8c959b"/>${Array.from({length:18},(_,i)=>`<line x1="900" y1="${80+i*21}" x2="1000" y2="${80+i*21}" stroke="#6d757a" stroke-width="3"/>`).join('')}`;
+ s+=hs('tableau','Un tableau en liège',`<rect x="80" y="88" width="190" height="160" fill="#c99b62" stroke="#8a6545" stroke-width="8"/><rect x="100" y="104" width="64" height="50" fill="#fff" transform="rotate(-5 132 129)"/><rect x="180" y="110" width="70" height="44" fill="#ffe66b" transform="rotate(4 215 132)"/><rect x="120" y="170" width="110" height="60" fill="#fff" transform="rotate(2 175 200)"/><text x="175" y="206" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="15" fill="#d7191f">LE CODE ?</text><circle cx="132" cy="108" r="5" fill="#d7191f"/><circle cx="215" cy="114" r="5" fill="#2b6cb0"/><circle cx="175" cy="174" r="5" fill="#d7191f"/>`);
+ s+=`<rect x="300" y="360" width="420" height="16" fill="#6b4a32"/><rect x="316" y="376" width="14" height="74" fill="#5a3d29"/><rect x="690" y="376" width="14" height="74" fill="#5a3d29"/>`;
+ s+=hs('ordi',"L'ordinateur",`<rect x="440" y="248" width="140" height="98" rx="6" fill="#222"/><rect x="448" y="256" width="124" height="80" fill="#3d7bd9"/><rect x="500" y="346" width="20" height="14" fill="#333"/><rect x="480" y="356" width="60" height="6" rx="3" fill="#333"/><text x="510" y="292" text-anchor="middle" font-family="Archivo Black, Arial Black, sans-serif" font-size="13" fill="#fff">1 MESSAGE</text><circle cx="510" cy="312" r="6" fill="#ffc928"/>`);
+ s+=hs('plante','Une plante verte',`<path d="M736 408h60l-8 62h-44z" fill="#b5562f"/><ellipse cx="750" cy="380" rx="16" ry="34" fill="#2f7d4a" transform="rotate(-25 750 380)"/><ellipse cx="782" cy="378" rx="16" ry="34" fill="#3a9a5b" transform="rotate(25 782 378)"/><ellipse cx="766" cy="364" rx="14" ry="38" fill="#2f7d4a"/>`);
+ s+=hs('final','Le boîtier du rideau',`<rect x="836" y="226" width="56" height="96" rx="6" fill="#2a2a2a"/><rect x="844" y="236" width="40" height="18" rx="2" fill="#6fd3a0"/>${[0,1,2].map(r=>[0,1].map(c=>`<rect x="${848+c*18}" y="${264+r*18}" width="14" height="14" rx="3" fill="#888"/>`).join('')).join('')}`);
+ s+=arrow('toCaisse2',60,'Caisse',1);return s}
+
+function render(){hud();const v=$('#sv');v.classList.toggle('dark',S.room==='reserve'&&!S.light);
+ v.innerHTML={reserve:scReserve,surface:scSurface,caisse:scCaisse,bureau:scBureau}[S.room]();}
+
+/* lampe torche, info-bulle, clics */
+const sv=$('#sv'),tip=$('#tip');
+function pos(e){const r=sv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*1000,(e.clientY-r.top)/r.height*600,e.clientX-r.left,e.clientY-r.top]}
+sv.addEventListener('pointermove',e=>{const[x,y,px,py]=pos(e);const f=$('#fl');if(f){f.setAttribute('cx',x);f.setAttribute('cy',y)}
+ const g=e.target.closest&&e.target.closest('.hs');if(g&&e.pointerType==='mouse'){tip.textContent=g.dataset.l;tip.style.left=(px+parseFloat(getComputedStyle($('#sc')).paddingLeft))+'px';tip.style.top=py+'px';tip.style.opacity=1}else tip.style.opacity=0});
+sv.addEventListener('pointerdown',e=>{const f=$('#fl');if(f){const[x,y]=pos(e);f.setAttribute('cx',x);f.setAttribute('cy',y)}});
+sv.addEventListener('pointerleave',()=>tip.style.opacity=0);
+sv.addEventListener('click',e=>{const g=e.target.closest('.hs');if(g)act(g.dataset.h)});
+sv.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('.hs');if(g){e.preventDefault();act(g.dataset.h)}}});
+function go(r){S.room=r;save();render();tip.style.opacity=0}
+function give(id,name){if(has(id))return;S.items.push([id,name]);save();render();toast('Objet récupéré : '+name)}
+function letter(L,msg){if(!S.lets.includes(L))S.lets.push(L);save();render();
+ note('Lettre trouvée !',`<div style="display:flex;gap:16px;align-items:center"><span class="lt" style="width:64px;height:72px;font-size:40px">${L}</span><p>${msg||'Garde-la précieusement : c\'est une lettre du code du rideau.'} Tu as ${S.lets.length} lettre${S.lets.length>1?'s':''} sur 5.</p></div>`)}
+
+function act(h){
+ const d=S.done;
+ switch(h){
+ case 'postit':return note("Message de la gérante",fr(`<p><i>« Si tu lis ceci, c'est que je t'ai enfermé par erreur… ou pas tout à fait. Avant de te confier le code du rideau, je veux vérifier que tu as l'âme d'un vrai pro de la relation client.</i></p><p><i>Le code est un mot de <b>5 lettres</b>, cachées dans la boutique : chaque défi réussi t'en donne une. Pour commencer, retrouve les <b>3 étiquettes rouges</b> perdues dans cette réserve et vérifie leurs prix. Et allume la lumière, on n'y voit rien !</i></p><p style="text-align:right"><i>Mme Rivière, gérante »</i></p>`));
+ case 'sw':S.light=S.light?0:1;save();render();return toast(S.light?'La lumière revient !':'Tu as éteint. Pourquoi ?');
+ case 'cint':return note('Carton de cintres',DECOYS.cint[0]);
+ case 'manne':return toast(DECOYS.manne[decoyN++%3]);
+ case 't1':case 't2':case 't3':return tagGame(h);
+ case 'key':return give('cle','clé de la réserve');
+ case 'door':if(Object.keys(S.tags).length<3)return toast(`Il reste des étiquettes rouges à trouver (${Object.keys(S.tags).length}/3).`);return has('cle')?go('surface'):toast('La porte est fermée à clé. La clé doit traîner sur une étagère…');
+ case 'toReserve':return go('reserve');
+ case 'sbam':return S.lets.includes('M')?toast('Défi déjà réussi.'):quiz('sbam');
+ case 'types':return S.lets.includes('C')?toast('« Merci, tu m\'as bien cernée ! »'):quiz('types');
+ case 'soldes':return has('cleCaisse')?toast('Le panneau est vide maintenant.'):quiz('soldes');
+ case 'toCaisse':return has('cleCaisse')?go('caisse'):toast("La caisse est fermée à clé. La clé est accrochée quelque part dans le rayon soldes…");
+ case 'toSurface':return go('surface');
+ case 'ticket':return d.ticket?toast('Ticket déjà vérifié.'):quiz('ticket');
+ case 'phone':return d.phone?toast('Plus personne au bout du fil.'):quiz('phone');
+ case 'phrases':return S.lets.includes('R')?toast('Défi déjà réussi.'):sortGame();
+ case 'tiroir':if(has('badge'))return toast('Le tiroir est vide.');if(!d.ticket||!d.phone)return toast("Le tiroir-caisse est bloqué. Il s'ouvrira quand le ticket sera vérifié et le téléphone traité.");return give('badge','badge du bureau');
+ case 'toBureau':return has('badge')?go('bureau'):toast('Accès refusé. Il faut le badge du bureau, rangé dans le tiroir-caisse.');
+ case 'toCaisse2':return go('caisse');
+ case 'ordi':return S.lets.includes('I')?toast("L'écran affiche : « Bravo ! »"):quiz('recla');
+ case 'tableau':return note('Le tableau en liège',fr(`<p>Au milieu des plannings, un papier écrit en rouge :</p><p class="q" style="font-size:22px">« Le code, c'est le mot qu'un bon vendeur dit à <b>chaque</b> client qui part, même s'il n'a rien acheté. »</p>`));
+ case 'plante':if(S.bonus)return toast('Juste une plante. Elle a besoin d\'eau.');S.bonus=1;S.pen-=30;save();hud();return note('Bien vu !',"<p>Une carte cadeau était cachée dans le pot. Bonus : <b>30 secondes en moins</b> sur ton temps !</p>");
+ case 'final':return finalLock();
+ }}
+
+/* ================= FENÊTRES ================= */
+function open(html,closable=true){$('#mb').innerHTML=(closable?'<button class="x" id="mx" aria-label="Fermer">×</button>':'')+html;$('#md').classList.remove('hide');if(closable)$('#mx').onclick=close;}
+function close(){$('#md').classList.add('hide')}
+$('#md').addEventListener('click',e=>{if(e.target.id==='md'&&$('#mx'))close()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#md').classList.contains('hide')&&$('#mx'))close()});
+function note(t,html){open(`<h3>${fr(t)}</h3>${html}<button class="pri" id="mok">OK</button>`);$('#mok').onclick=close;$('#mok').focus()}
+
+function tagGame(id){const T=TAGS[id];
+ open(`<div class="k">Étiquette rouge</div><h3>Prix juste ou faux ?</h3><div class="tagcard"><span>${T.a}</span><s>${T.p} €</s><span class="p" style="color:#d7191f">−${T.r} %</span><span class="p">${T.s} €</span></div><div class="opts"><button class="opt" data-v="1">Le prix soldé est juste</button><button class="opt" data-v="0">Le prix soldé est faux</button></div><div id="fb"></div>`);
+ document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(b.classList.contains('bad')||$('#fb').dataset.ok)return;const ok=(b.dataset.v==='1')===T.ok;
+  if(ok){b.classList.add('good');$('#fb').dataset.ok=1;S.tags[id]=1;save();render();const n=Object.keys(S.tags).length;
+   $('#fb').innerHTML=`<div class="ex">${T.e}</div><p><b>Étiquette ${n} sur 3 trouvée.</b></p><button class="pri" id="mok">Continuer</button>`;$('#mok').onclick=()=>{close();if(n===3)letter('E','Les 3 étiquettes sont vérifiées !')}}
+  else{b.classList.add('bad');penal(20);$('#fb').innerHTML=`<div class="ex ko">Pas tout à fait… refais le calcul. (+20 s)</div>`}})}
+
+function quiz(k){const D=Q[k];let i=0;
+ const step=()=>{const it=D.q[i];
+  open(`<div class="k">${D.t}</div>${i===0?`<p>${D.i}</p>`:''}<div class="bar">${D.q.map((_,j)=>`<i class="${j<=i?'on':''}"></i>`).join('')}</div><div class="q">${it.q}</div>${it.html||''}<div class="opts">${it.o.map((o,j)=>`<button class="opt" data-j="${j}">${o}</button>`).join('')}</div><div id="fb"></div>`);
+  document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(b.classList.contains('bad')||$('#fb').dataset.ok)return;
+   if(+b.dataset.j===it.a){b.classList.add('good');$('#fb').dataset.ok=1;const last=i===D.q.length-1;
+    $('#fb').innerHTML=`<div class="ex">${it.e}</div><button class="pri" id="mok">${last?'Terminer le défi':'Question suivante'}</button>`;$('#mok').focus();
+    $('#mok').onclick=()=>{if(!last){i++;step();return}close();
+     if(D.l)letter(D.l);else if(D.give)give(D.give[0],D.give[1]);else if(D.done){S.done[D.done]=1;save();render();toast(S.done.ticket&&S.done.phone?'Clic ! Le tiroir-caisse vient de se débloquer.':'Défi réussi !')}}}
+   else{b.classList.add('bad');penal(20);$('#fb').innerHTML=`<div class="ex ko">Non… essaie encore. (+20 s)</div>`}})};
+ step()}
+
+function sortGame(){const ch={};
+ const draw=bad=>{open(`<div class="k">Les mots qui comptent</div><h3>À dire ou à éviter ?</h3><p>Classe chaque phrase de vendeur.</p><div>${PHRASES.map((p,i)=>`<div class="pr ${bad&&bad.includes(i)?'ko':''}"><span>${p[0]}</span><span class="tg"><button data-i="${i}" data-v="1" class="${ch[i]===1?'sel':''}">À dire</button><button data-i="${i}" data-v="0" class="${ch[i]===0?'sel':''}">À éviter</button></span></div>`).join('')}</div><button class="pri" id="mok">Valider</button><div id="fb"></div>`);
+  document.querySelectorAll('.tg button').forEach(b=>b.onclick=()=>{ch[b.dataset.i]=+b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b))});
+  $('#mok').onclick=()=>{if(Object.keys(ch).length<PHRASES.length){$('#fb').innerHTML='<div class="ex ko">Classe toutes les phrases avant de valider.</div>';return}
+   const w=PHRASES.map((p,i)=>ch[i]===p[1]?-1:i).filter(i=>i>=0);
+   if(!w.length){close();letter('R','Parfait, tu sais trouver les bons mots !')}else{penal(20);draw(w);$('#fb').innerHTML=`<div class="ex ko">${w.length} phrase${w.length>1?'s sont mal classées':' est mal classée'} (en rouge). Corrige-les. (+20 s)</div>`}}};
+ draw()}
+
+function finalLock(){if(S.lets.length<5)return toast(`Le boîtier attend un mot de 5 lettres. Tu en as ${S.lets.length}. Il en manque !`);
+ let typed=[];const draw=()=>{open(`<div class="k">Le boîtier du rideau</div><h3>Entre le code</h3><p>Remets tes 5 lettres dans le bon ordre. Le tableau en liège te donne l'indice.</p><div class="slots">${[0,1,2,3,4].map(j=>`<span>${typed[j]!=null?S.lets[typed[j]]:''}</span>`).join('')}</div><div class="tiles">${S.lets.map((l,j)=>`<button data-j="${j}" ${typed.includes(j)?'disabled':''}>${l}</button>`).join('')}</div><div style="display:flex;gap:10px;flex-wrap:wrap"><button id="clr" style="border-color:#bbb;color:#16130f">Effacer</button><button class="pri" id="mok">Ouvrir le rideau</button></div><div id="fb"></div>`);
+  document.querySelectorAll('.tiles button').forEach(b=>b.onclick=()=>{if(typed.length<5){typed.push(+b.dataset.j);draw()}});
+  $('#clr').onclick=()=>{typed=[];draw()};
+  $('#mok').onclick=()=>{const w=typed.map(j=>S.lets[j]).join('');if(w==='MERCI'){close();win()}else{penal(20);typed=[];draw();$('#fb').innerHTML='<div class="ex ko">Le boîtier bipe : code refusé. Relis l\'indice du tableau. (+20 s)</div>'}}};
+ draw()}
+
+function win(){S.end=Date.now();save();clearInterval(tick);const s=el();let h=0;for(const c of S.n+s)h=(h*31+c.charCodeAt(0))%9000;
+ $('#play').classList.add('hide');$('#end').classList.remove('hide');
+ $('#end').innerHTML=`<h2>Le rideau se lève !</h2><div class="cert"><div class="small" style="color:#6d6255">Le Comptoir certifie que</div><div class="big">${esc(S.n)}</div><div>a l'âme d'un vrai pro de la relation client.</div><div style="font-size:22px;margin-top:8px">Temps : <b>${fmt(s)}</b></div><div>Erreurs : ${S.err} · Aides : ${S.help}${S.bonus?' · Carte cadeau trouvée':''}</div><div class="small" style="color:#6d6255">Code de vérification : ${1000+h}</div></div><p>Montre cet écran au professeur. Le code était <b>MERCI</b> : le mot à dire à chaque client qui part.</p><button id="again">Nouvelle partie</button>`;
+ $('#again').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}S=null;startScreen()}}
+
+/* ================= ESPACE PROFESSEUR ================= */
+let pl=[],sorted=false;
+try{const s=JSON.parse(localStorage.getItem('comptoir-eleves'));if(Array.isArray(s))pl=s.filter(x=>x&&typeof x.n==='string').map(x=>({n:x.n,p:+x.p||0}))}catch(e){}
+const psave=()=>{try{localStorage.setItem('comptoir-eleves',JSON.stringify(pl))}catch(e){}};
+const home=()=>location.href.split('#')[0].replace(/^https?:\/\//,'').replace(/index\.html$/,'');
+function prof(){
+ const sol=k=>`<li><b>${Q[k].t}</b> : ${Q[k].q.map(x=>esc(x.o[x.a])).join(' · ')}</li>`;
+ $('#pin').innerHTML=`<div class="row" style="justify-content:space-between"><h2>Espace professeur</h2><button data-go2="">← Accueil</button></div>
+ <div class="go"><div style="flex:1"><div>Tapez cette adresse, puis cliquez sur « Je joue » :</div><div class="url">${esc(home())}</div><div style="opacity:.8;margin-top:6px">Sur téléphone : scannez le QR code.</div></div><div id="qrbox"></div></div>
+ <div><h3>Déroulé conseillé (1 h)</h3><div class="plan">
+ <div><span class="tm">0:00 · 5 min</span><span>Projeter l'accueil, lire l'histoire à voix haute. Règles : chacun joue seul, une erreur = +20 s, une aide = +30 s.</span></div>
+ <div><span class="tm">0:05 · 35 min</span><span>Escape game, sur ordinateur ou téléphone. Chaque élève qui sort montre son certificat : notez son temps dans le classement.</span></div>
+ <div><span class="tm">0:40 · 15 min</span><span>Correction collective : reprendre au tableau les calculs de remise (prix soldé, taux de remise, rendu de monnaie) et les réponses de relation client.</span></div>
+ <div><span class="tm">0:55 · 5 min</span><span>Podium. À retenir : prix soldé = prix × (1 − taux) ; SBAM ; on finit toujours par « merci ».</span></div></div></div>
+ <details><summary>Solutions (à ne pas projeter)</summary><ul>
+ <li><b>Réserve</b> : interrupteur à gauche de la porte. Étiquettes : sweat 30 € juste · baskets 55 € faux (60 €) · doudoune 60 € juste → lettre E. Clé sur l'étagère de droite.</li>
+ ${sol('sbam')} <li>→ lettre M</li>${sol('types')}<li>→ lettre C</li>${sol('soldes')}<li>→ clé de la caisse</li>${sol('ticket')}${sol('phone')}<li>Ticket + téléphone → tiroir-caisse → badge du bureau</li>
+ <li><b>Les mots qui comptent</b> : à dire = « Je vais me renseigner pour vous », « Je vous propose aussi ce modèle », « Merci de votre visite » ; le reste à éviter → lettre R</li>
+ ${sol('recla')}<li>→ lettre I</li><li><b>Plante</b> : bonus −30 s. <b>Code final : MERCI.</b></li></ul></details>
+ <div><div class="row" style="justify-content:space-between"><h3>Classement</h3><div class="row"><button class="pri" id="so">${sorted?'Ordre de saisie':'Afficher le classement'}</button><button id="rz">Remettre à zéro</button></div></div>
+ <p>Ajoutez les prénoms (séparés par des virgules), puis notez les points : par exemple 5 points pour la sortie, +3, +2, +1 pour les trois premiers.</p>
+ <div class="row" style="max-width:760px"><input id="add" placeholder="Inès, Yanis, Lina…" style="flex:1"><button class="pri" id="ab">Ajouter</button></div>
+ <div class="pls" style="margin-top:12px">${(()=>{const o=pl.map((x,i)=>({...x,i}));if(sorted)o.sort((a,b)=>b.p-a.p);return o.map((x,r)=>`<div class="pl${sorted&&r<3&&x.p>0?' pod':''}">${sorted?`<span class="rk">${r+1}</span>`:''}<span class="nm">${esc(x.n)}</span><span class="pts">${x.p}</span><span class="ctr"><button data-i="${x.i}" data-k="-1">−1</button><button data-i="${x.i}" data-k="1">+1</button><button data-i="${x.i}" data-k="3">+3</button><button data-i="${x.i}" data-k="5">+5</button><button class="del" data-d="${x.i}" aria-label="Supprimer">×</button></span></div>`).join('')})()}</div></div>`;
+ $('[data-go2]').onclick=()=>{location.hash=''};
+ try{new QRCode($('#qrbox'),{text:location.href.split('#')[0]+'#jeu',width:160,height:160})}catch(e){$('#qrbox').textContent='QR code disponible une fois la page en ligne.'}
+ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{pl[b.dataset.i].p+=+b.dataset.k;psave();prof()});
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(b.dataset.c){pl.splice(+b.dataset.d,1);psave();prof()}else{b.dataset.c=1;b.textContent='Sûr ?'}});
+ const add=()=>{$('#add').value.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean).forEach(n=>pl.push({n,p:0}));psave();prof();$('#add').focus()};
+ $('#ab').onclick=add;$('#add').onkeydown=k=>{if(k.key==='Enter')add()};
+ $('#so').onclick=()=>{sorted=!sorted;prof()};
+ $('#rz').onclick=()=>{if($('#rz').dataset.c){pl.forEach(t=>t.p=0);psave();prof()}else{$('#rz').dataset.c=1;$('#rz').textContent='Confirmer : tous les points à 0'}}}
+
+/* rideau de l'accueil */
+$('#shut').innerHTML=Array.from({length:9},(_,i)=>`<rect x="40" y="${50+i*16}" width="320" height="12" fill="#6d757a"/>`).join('');
+route();
+}
+</script>
+</body>
+</html>
